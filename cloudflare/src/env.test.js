@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import { containerEnv } from "./env.js";
+import { START_COMMAND, containerEnv } from "./env.js";
 import { notReadyResponse, waitForReady } from "./ready.js";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -80,6 +80,32 @@ test("production wrangler config has no public route", () => {
   assert.equal(worker.includes("waitForReady("), true);
   assert.equal(worker.includes("notReadyResponse("), true);
   assert.equal(worker.includes("did not become ready"), false);
+  assert.equal(worker.includes("entrypoint: START_COMMAND"), true);
+});
+
+test("container starts via local valkey entrypoint bundled in Dockerfile", () => {
+  assert.deepEqual(START_COMMAND, [
+    "/usr/local/bin/cloudflare-entrypoint.sh",
+    "/app/sub2api",
+  ]);
+  const entrypointPath = join(root, "container-entrypoint.sh");
+  assert.equal(existsSync(entrypointPath), true);
+  const script = readFileSync(entrypointPath, "utf8");
+  assert.match(script, /valkey-server/);
+  assert.match(script, /--bind 127\.0\.0\.1/);
+  assert.match(script, /--maxmemory 64mb/);
+  assert.match(script, /unset REDIS_USERNAME REDIS_PASSWORD/);
+  assert.match(script, /export REDIS_HOST="127\.0\.0\.1"/);
+  assert.match(script, /export REDIS_ENABLE_TLS="false"/);
+  assert.match(script, /export REDIS_MIN_IDLE_CONNS="4"/);
+
+  const dockerfile = readFileSync(join(root, "../Dockerfile"), "utf8");
+  assert.match(dockerfile, /\bvalkey\b/);
+  assert.match(dockerfile, /\bvalkey-cli\b/);
+  assert.match(
+    dockerfile,
+    /COPY cloudflare\/container-entrypoint\.sh \/usr\/local\/bin\/cloudflare-entrypoint\.sh/,
+  );
 });
 
 test("a closed port retries and then returns 503", async () => {
