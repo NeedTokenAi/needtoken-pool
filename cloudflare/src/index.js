@@ -1,6 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { handleEdgeAdminGate, stripEdgeGateHeaders } from "./admin_gate.js";
-import { containerEnv } from "./env.js";
+import { START_COMMAND, containerEnv } from "./env.js";
 import {
   READY_INTERVAL_MS,
   READY_WAIT_MS,
@@ -51,6 +51,7 @@ export class PoolContainer extends DurableObject {
     const container = this.ctx.container;
     if (!container.running) {
       container.start({
+        entrypoint: START_COMMAND,
         env: containerEnv(this.env),
         enableInternet: true,
       });
