@@ -32,6 +32,9 @@ is_high_risk_path() {
     # NeedToken 二开保护区（Ops/Glue 契约路由、版本文件与定制单测）
     backend/internal/server/routes/admin.go | backend/internal/server/routes/gateway.go | \
       backend/internal/handler/admin/ops* | backend/internal/pkg/adminaccess/catalog.go | \
+      backend/internal/repository/setting_repo.go | \
+      backend/internal/repository/setting_repo_cached_needtoken.go | \
+      backend/internal/server/middleware/admin_auth.go | \
       backend/internal/service/openai_responses_orphan_precheck_test.go | \
       backend/cmd/server/VERSION)
       return 0

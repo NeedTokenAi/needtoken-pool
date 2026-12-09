@@ -33,20 +33,56 @@ func (r *settingRepository) SetContentModerationConfig(ctx context.Context, valu
 		return err
 	}
 	if tx != nil {
-		return tx.Commit()
+		if err := tx.Commit(); err != nil {
+			return err
+		}
 	}
+	r.cache.Invalidate()
 	return nil
 }
 
 type settingRepository struct {
 	client *ent.Client
+	cache  *needtokenSettingCache
 }
 
 func NewSettingRepository(client *ent.Client) service.SettingRepository {
-	return &settingRepository{client: client}
+	return &settingRepository{
+		client: client,
+		cache:  newNeedtokenSettingCacheFromEnv(),
+	}
+}
+
+func (r *settingRepository) fetchAllSettings(ctx context.Context) ([]service.Setting, error) {
+	rows, err := r.client.Setting.Query().All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]service.Setting, 0, len(rows))
+	for _, m := range rows {
+		out = append(out, service.Setting{
+			ID:        m.ID,
+			Key:       m.Key,
+			Value:     m.Value,
+			UpdatedAt: m.UpdatedAt,
+		})
+	}
+	return out, nil
 }
 
 func (r *settingRepository) Get(ctx context.Context, key string) (*service.Setting, error) {
+	if r.cache != nil {
+		snap, err := r.cache.loadSnapshot(ctx, r.fetchAllSettings)
+		if err != nil {
+			return nil, err
+		}
+		item, ok := snap[key]
+		if !ok {
+			return nil, service.ErrSettingNotFound
+		}
+		cp := item
+		return &cp, nil
+	}
 	m, err := r.client.Setting.Query().Where(setting.KeyEQ(key)).Only(ctx)
 	if err != nil {
 		if ent.IsNotFound(err) {
@@ -72,7 +108,7 @@ func (r *settingRepository) GetValue(ctx context.Context, key string) (string, e
 
 func (r *settingRepository) Set(ctx context.Context, key, value string) error {
 	now := time.Now()
-	return r.client.Setting.
+	err := r.client.Setting.
 		Create().
 		SetKey(key).
 		SetValue(value).
@@ -80,6 +116,10 @@ func (r *settingRepository) Set(ctx context.Context, key, value string) error {
 		OnConflictColumns(setting.FieldKey).
 		UpdateNewValues().
 		Exec(ctx)
+	if err == nil {
+		r.cache.Invalidate()
+	}
+	return err
 }
 
 // ReplaceExistingAdminAPIKey 原子轮换仍存在的旧版管理员密钥。
@@ -93,12 +133,28 @@ func (r *settingRepository) ReplaceExistingAdminAPIKey(ctx context.Context, valu
 	if err != nil {
 		return false, err
 	}
+	if n == 1 {
+		r.cache.Invalidate()
+	}
 	return n == 1, nil
 }
 
 func (r *settingRepository) GetMultiple(ctx context.Context, keys []string) (map[string]string, error) {
 	if len(keys) == 0 {
 		return map[string]string{}, nil
+	}
+	if r.cache != nil {
+		snap, err := r.cache.loadSnapshot(ctx, r.fetchAllSettings)
+		if err != nil {
+			return nil, err
+		}
+		result := make(map[string]string, len(keys))
+		for _, k := range keys {
+			if item, ok := snap[k]; ok {
+				result[k] = item.Value
+			}
+		}
+		return result, nil
 	}
 	settings, err := r.client.Setting.Query().Where(setting.KeyIn(keys...)).All(ctx)
 	if err != nil {
@@ -122,14 +178,29 @@ func (r *settingRepository) SetMultiple(ctx context.Context, settings map[string
 	for key, value := range settings {
 		builders = append(builders, r.client.Setting.Create().SetKey(key).SetValue(value).SetUpdatedAt(now))
 	}
-	return r.client.Setting.
+	err := r.client.Setting.
 		CreateBulk(builders...).
 		OnConflictColumns(setting.FieldKey).
 		UpdateNewValues().
 		Exec(ctx)
+	if err == nil {
+		r.cache.Invalidate()
+	}
+	return err
 }
 
 func (r *settingRepository) GetAll(ctx context.Context) (map[string]string, error) {
+	if r.cache != nil {
+		snap, err := r.cache.loadSnapshot(ctx, r.fetchAllSettings)
+		if err != nil {
+			return nil, err
+		}
+		result := make(map[string]string, len(snap))
+		for k, s := range snap {
+			result[k] = s.Value
+		}
+		return result, nil
+	}
 	settings, err := r.client.Setting.Query().All(ctx)
 	if err != nil {
 		return nil, err
@@ -144,5 +215,8 @@ func (r *settingRepository) GetAll(ctx context.Context) (map[string]string, erro
 
 func (r *settingRepository) Delete(ctx context.Context, key string) error {
 	_, err := r.client.Setting.Delete().Where(setting.KeyEQ(key)).Exec(ctx)
+	if err == nil {
+		r.cache.Invalidate()
+	}
 	return err
 }

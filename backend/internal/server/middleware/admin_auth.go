@@ -4,6 +4,8 @@ package middleware
 import (
 	"crypto/subtle"
 	"errors"
+	"net/http"
+	"os"
 	"strings"
 	"time"
 
@@ -262,8 +264,17 @@ func authenticateScopedAdminRequest(c *gin.Context, key string, settings *servic
 	}
 	c.Next()
 }
+func shouldSkipAdminOpsReadAudit(c *gin.Context) bool {
+	if !strings.EqualFold(strings.TrimSpace(os.Getenv("NEEDTOKEN_AUDIT_SKIP_OPS_GET")), "true") {
+		return false
+	}
+	return c.Request.Method == http.MethodGet &&
+		c.Writer.Status() < http.StatusBadRequest &&
+		strings.HasPrefix(c.Request.URL.Path, "/api/v1/admin/ops/")
+}
+
 func recordAdminKeyRequest(c *gin.Context, audit *service.AuditLogService, item *service.ScopedAdminKey) {
-	if audit == nil {
+	if audit == nil || shouldSkipAdminOpsReadAudit(c) {
 		return
 	}
 	entry := &service.AuditLog{CreatedAt: time.Now().UTC(), AuthMethod: service.AuditAuthMethodAdminAPIKey, Action: "admin.api_key.request", Method: c.Request.Method, Path: c.Request.URL.Path, StatusCode: c.Writer.Status(), ClientIP: SecurityClientIP(c), UserAgent: c.Request.UserAgent()}

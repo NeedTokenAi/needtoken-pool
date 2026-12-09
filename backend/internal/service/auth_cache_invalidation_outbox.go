@@ -5,6 +5,9 @@ import (
 	"fmt"
 	"log/slog"
 	"math/rand/v2"
+	"os"
+	"strconv"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"time"
@@ -132,10 +135,19 @@ func (w *AuthCacheInvalidationWorker) Stop() {
 	})
 }
 
+func resolveAuthInvalidationPollInterval() time.Duration {
+	if raw := strings.TrimSpace(os.Getenv("NEEDTOKEN_AUTH_INVALIDATION_POLL_INTERVAL_SECONDS")); raw != "" {
+		if secs, err := strconv.Atoi(raw); err == nil && secs > 0 && secs <= 300 {
+			return time.Duration(secs) * time.Second
+		}
+	}
+	return authInvalidationPollInterval
+}
+
 func (w *AuthCacheInvalidationWorker) run() {
 	defer w.wg.Done()
 	defer w.running.Store(false)
-	ticker := time.NewTicker(authInvalidationPollInterval)
+	ticker := time.NewTicker(resolveAuthInvalidationPollInterval())
 	defer ticker.Stop()
 	for {
 		if err := w.processBatch(w.ctx); err != nil && w.ctx.Err() == nil {
