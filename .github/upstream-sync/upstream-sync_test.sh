@@ -37,6 +37,8 @@ for p in \
   "backend/internal/handler/auth_handler.go" \
   "backend/internal/server/routes/admin.go" \
   "backend/internal/pkg/adminaccess/catalog.go" \
+  "backend/internal/repository/setting_repo_cached_needtoken.go" \
+  "backend/internal/server/middleware/admin_auth.go" \
   "backend/internal/service/openai_responses_orphan_precheck_test.go" \
   "backend/cmd/server/VERSION"; do
   is_high_risk_path "$p" || fail "expected high-risk: $p"
