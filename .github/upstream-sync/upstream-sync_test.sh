@@ -156,8 +156,8 @@ fi
 # 4. sync-upstream 在上游 tag 提交仍保留旧 VERSION 时，在双父 merge commit 内自动对齐 VERSION
 sync_tmp="$tmp/sync"
 mkdir -p "$sync_tmp/bin" "$sync_tmp/upstream_work" "$sync_tmp/work"
-git init --bare -q "$sync_tmp/upstream.git"
-git init --bare -q "$sync_tmp/origin.git"
+git init --bare -q -b main "$sync_tmp/upstream.git"
+git init --bare -q -b main "$sync_tmp/origin.git"
 
 git -C "$sync_tmp/upstream_work" init -q -b main
 git -C "$sync_tmp/upstream_work" config user.name "Upstream"
