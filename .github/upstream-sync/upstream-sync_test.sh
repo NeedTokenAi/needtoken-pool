@@ -115,14 +115,15 @@ printf '{"changed_files":1}\n' >"$tmp/pr_detail.json"
 printf '[{"filename":"frontend/src/views/DashboardView.vue"}]\n' >"$tmp/files.json"
 cat >"$tmp/check_runs.json" <<'EOF'
 {"check_runs":[
-  {"id":1,"name":"shell","status":"completed","conclusion":"success"},
-  {"id":2,"name":"test","status":"completed","conclusion":"success"},
-  {"id":3,"name":"frontend","status":"completed","conclusion":"success"},
-  {"id":4,"name":"golangci-lint","status":"completed","conclusion":"success"},
-  {"id":5,"name":"release-helpers","status":"completed","conclusion":"success"},
-  {"id":6,"name":"backend-security","status":"completed","conclusion":"success"},
-  {"id":7,"name":"frontend-security","status":"completed","conclusion":"success"},
-  {"id":8,"name":"cla-check","status":"completed","conclusion":"skipped"}
+  {"id":1,"name":"changes","status":"completed","conclusion":"success"},
+  {"id":2,"name":"scripts-and-helpers","status":"completed","conclusion":"success"},
+  {"id":3,"name":"test","status":"completed","conclusion":"success"},
+  {"id":4,"name":"frontend","status":"completed","conclusion":"success"},
+  {"id":5,"name":"golangci-lint","status":"completed","conclusion":"success"},
+  {"id":6,"name":"security-changes","status":"completed","conclusion":"success"},
+  {"id":7,"name":"backend-security","status":"completed","conclusion":"success"},
+  {"id":8,"name":"frontend-security","status":"completed","conclusion":"success"},
+  {"id":9,"name":"cla-check","status":"completed","conclusion":"skipped"}
 ]}
 EOF
 
@@ -130,7 +131,7 @@ EOF
 env PATH="$tmp:$PATH" \
   GITHUB_REPOSITORY=NeedTokenAi/needtoken-pool \
   HEAD_BRANCH="$HEAD_BRANCH" HEAD_SHA="$HEAD_SHA" \
-  REQUIRED_CHECKS=$'shell\ntest\nfrontend\ngolangci-lint\nrelease-helpers\nbackend-security\nfrontend-security' \
+  REQUIRED_CHECKS=$'scripts-and-helpers\ntest\nfrontend\ngolangci-lint\nbackend-security\nfrontend-security' \
   MOCK_LOG="$tmp/gh.log" MOCK_PR_LIST="$tmp/pr_list.json" MOCK_COMMIT="$tmp/commit.json" \
   MOCK_PR_DETAIL="$tmp/pr_detail.json" MOCK_FILES="$tmp/files.json" MOCK_CHECK_RUNS="$tmp/check_runs.json" \
   bash "$root/auto-merge-upstream.sh" >/dev/null
@@ -144,7 +145,7 @@ printf '[{"filename":"backend/migrations/235_alter.sql"}]\n' >"$tmp/files.json"
 env PATH="$tmp:$PATH" \
   GITHUB_REPOSITORY=NeedTokenAi/needtoken-pool \
   HEAD_BRANCH="$HEAD_BRANCH" HEAD_SHA="$HEAD_SHA" \
-  REQUIRED_CHECKS=$'shell\ntest\nfrontend\ngolangci-lint\nrelease-helpers\nbackend-security\nfrontend-security' \
+  REQUIRED_CHECKS=$'scripts-and-helpers\ntest\nfrontend\ngolangci-lint\nbackend-security\nfrontend-security' \
   MOCK_LOG="$tmp/gh.log" MOCK_PR_LIST="$tmp/pr_list.json" MOCK_COMMIT="$tmp/commit.json" \
   MOCK_PR_DETAIL="$tmp/pr_detail.json" MOCK_FILES="$tmp/files.json" MOCK_CHECK_RUNS="$tmp/check_runs.json" \
   bash "$root/auto-merge-upstream.sh" >/dev/null

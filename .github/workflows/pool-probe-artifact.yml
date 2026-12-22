@@ -1,8 +1,6 @@
 name: Pool read-only probe artifact
 
 on:
-  push:
-    branches: ['codex/pool-probe-artifact']
   workflow_dispatch:
 
 permissions:

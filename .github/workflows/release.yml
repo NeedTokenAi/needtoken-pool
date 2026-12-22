@@ -1,9 +1,7 @@
+# 上游多平台 Release 流水线已禁用：NeedToken 生产构建与发布统一由 Cloudflare Workers Builds 接管。
 name: Release
 
 on:
-  push:
-    tags:
-      - 'v*'
   workflow_dispatch:
     inputs:
       tag:
@@ -39,6 +37,7 @@ env:
 
 jobs:
   prepare:
+    if: false
     runs-on: ubuntu-latest
     outputs:
       sha: ${{ steps.plan.outputs.sha }}
@@ -90,6 +89,7 @@ jobs:
           retention-days: 1
 
   build-frontend:
+    if: false
     needs: prepare
     runs-on: ubuntu-latest
     steps:
@@ -115,6 +115,7 @@ jobs:
           retention-days: 1
 
   build-binaries:
+    if: false
     needs: [prepare, build-frontend]
     runs-on: ubuntu-latest
     strategy:
@@ -200,6 +201,7 @@ jobs:
           key: ${{ steps.go-cache.outputs.cache-primary-key }}
 
   release:
+    if: false
     needs: [prepare, build-binaries]
     runs-on: ubuntu-latest
     permissions:

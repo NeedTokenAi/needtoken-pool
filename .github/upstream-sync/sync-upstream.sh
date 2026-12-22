@@ -9,7 +9,7 @@ MODULE_NAME=${NEEDTOKEN_MODULE:-pool}
 UPSTREAM_REPO=${UPSTREAM_REPO:-Wei-Shaw/sub2api}
 SYNC_AUTH_MODE=${SYNC_AUTH_MODE:-github_token}
 CI_DISPATCH_WORKFLOW=${CI_DISPATCH_WORKFLOW:-}
-CI_SUMMARY_TEXT=${CI_SUMMARY_TEXT:-CI（shell / test / frontend / golangci-lint / release-helpers）、Security Scan 与 ops-impact-check}
+CI_SUMMARY_TEXT=${CI_SUMMARY_TEXT:-CI（scripts-and-helpers / test / frontend / golangci-lint）、Security Scan 与 ops-impact-check}
 MAX_AUTO_MERGE_FILES=${UPSTREAM_AUTO_MERGE_MAX_FILES:-300}
 REPORT_PATH=${SYNC_REPORT_PATH:-upstream-sync-report.json}
 
