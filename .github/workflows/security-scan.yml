@@ -1,16 +1,97 @@
 name: Security Scan
 
 on:
-  push:
   pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'AGENTS.md'
+      - '.agents/**'
   schedule:
     - cron: '0 3 * * 1'
+  workflow_dispatch:
 
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
+  security-changes:
+    if: github.event_name != 'pull_request' || github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      backend: ${{ steps.filter.outputs.backend }}
+      frontend: ${{ steps.filter.outputs.frontend }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 2
+      - name: Detect changed security scopes
+        id: filter
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          set_outputs() {
+            printf 'backend=%s\nfrontend=%s\n' "$1" "$2" >> "$GITHUB_OUTPUT"
+          }
+
+          if [[ "${EVENT_NAME}" != "pull_request" ]] || [[ "${HEAD_REF}" == sync/upstream/* ]]; then
+            echo "Running full security scan (event=${EVENT_NAME}, head_ref=${HEAD_REF})."
+            set_outputs true true
+            exit 0
+          fi
+
+          base_ref=""
+          if git rev-parse --verify HEAD^2 >/dev/null 2>&1 && [[ "$(git rev-parse HEAD^2)" == "${HEAD_SHA}" ]]; then
+            base_ref="HEAD^1"
+          elif [[ -n "${BASE_SHA}" ]] && git fetch --no-tags --depth=1 origin "${BASE_SHA}" >/dev/null 2>&1; then
+            base_ref="${BASE_SHA}"
+          fi
+
+          if [[ -z "${base_ref}" ]]; then
+            echo "Unable to resolve base commit; falling back to full security scan."
+            set_outputs true true
+            exit 0
+          fi
+
+          changed_files="$(git diff --name-only "${base_ref}" HEAD)"
+          echo "Changed files:"
+          printf '%s\n' "${changed_files}"
+
+          backend=false
+          frontend=false
+
+          while IFS= read -r file; do
+            [[ -n "${file}" ]] || continue
+            case "${file}" in
+              .github/workflows/security-scan.yml)
+                backend=true
+                frontend=true
+                ;;
+              backend/*|go.mod|go.sum)
+                backend=true
+                ;;
+              frontend/*|.github/audit-exceptions.yml|tools/check_pnpm_audit_exceptions.py)
+                frontend=true
+                ;;
+            esac
+          done <<<"${changed_files}"
+
+          set_outputs "${backend}" "${frontend}"
+
   backend-security:
+    needs: security-changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.security-changes.outputs.backend == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -31,7 +112,10 @@ jobs:
           govulncheck ./...
 
   frontend-security:
+    needs: security-changes
+    if: (github.event_name != 'pull_request' || github.event.pull_request.draft == false) && needs.security-changes.outputs.frontend == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v6
       - name: Set up pnpm
